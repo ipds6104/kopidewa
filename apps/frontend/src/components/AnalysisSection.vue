@@ -29,7 +29,7 @@
               <q-item>
                 <q-item-section avatar>
                   <q-avatar size="60px">
-                    <q-img :src="'https://harga-api.dvlp.asia/komoditas/' +
+                    <q-img :src="'/komoditas/' +
                       analysis.komoditas.nama +
                       '.webp'
                       " style="

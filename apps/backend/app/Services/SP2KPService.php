@@ -56,7 +56,7 @@ class SP2KPService {
         Log::info("SP2KP API Request", $params);
 
         try {
-            $response = Http::get($url, $params);
+            $response = Http::timeout(30)->retry(2, 500)->get($url, $params);
 
             // dump($response, $response->successful(), $response->json());
             if ($response->successful()) {
@@ -79,7 +79,6 @@ class SP2KPService {
                 'message' => $e->getMessage(),
                 'params' => $params
             ]);
-            dd($e);
             return [];
         }
     }
@@ -275,42 +274,52 @@ class SP2KPService {
     public static function updateLatestData() {
         Log::info("Starting updateLatestData");
 
-        // $lastDate = Carbon::createFromFormat('Y-m-d', Harga::orderByRaw("CONCAT(tahun,bulan,tanggal_angka) DESC")->first()->tanggal);
-        try {
-            $lastHarga = Harga::orderByRaw("CONCAT(tahun,bulan,tanggal_angka) DESC")->first();
+        $today = Carbon::now()->startOfDay();
+        $lastHarga = Harga::orderByRaw("STR_TO_DATE(tanggal, '%e/%c/%Y') DESC")->first();
 
-            if (!$lastHarga) {
-                Log::warning("No existing data in Harga table");
-                return;
+        if (!$lastHarga) {
+            Log::warning("No existing data in Harga table; harvesting last 90 days");
+            $lastDate = $today->copy()->subDays(90);
+        } else {
+            try {
+                $lastDate = Carbon::createFromFormat('j/n/Y', $lastHarga->tanggal)->startOfDay();
+                Log::info("Last date from database (j/n/Y format)", ['last_date' => $lastDate->format('Y-m-d')]);
+            } catch (Exception $e) {
+                $lastDate = Carbon::parse($lastHarga->tanggal)->startOfDay();
+                Log::info("Last date from database (parsed format)", ['last_date' => $lastDate->format('Y-m-d')]);
             }
-
-            $lastDate = Carbon::createFromFormat('d/m/Y', $lastHarga->tanggal);
-            Log::info("Last date from database (d/m/Y format)", ['last_date' => $lastDate->format('Y-m-d')]);
-        } catch (Exception $e) {
-            $lastHarga = Harga::orderByRaw("CONCAT(tahun,bulan,tanggal_angka) DESC")->first();
-            $lastDate = Carbon::createFromFormat('Y-m-d', $lastHarga->tanggal);
-            Log::info("Last date from database (Y-m-d format)", ['last_date' => $lastDate->format('Y-m-d')]);
         }
 
-        // $now = TanggalMerah::getHariTerakhirTidakLibur();
-        $now = Carbon::parse($lastDate)->addDays(5);
+        // Always re-fetch at least the last 3 days to catch late-verified SP2KP updates
+        $cursor = $lastDate->copy()->subDays(3);
+        if ($cursor->gt($today)) {
+            $cursor = $today->copy()->subDays(3);
+        }
 
         Log::info("Date comparison", [
             'last_date' => $lastDate->format('Y-m-d'),
-            'target_date' => $now->format('Y-m-d'),
-            'is_different' => !$lastDate->isSameDay($now),
-            'is_before' => $lastDate->lt($now)
+            'cursor_start' => $cursor->format('Y-m-d'),
+            'target_date' => $today->format('Y-m-d'),
         ]);
 
-        if ($lastDate->lt($now) && !$lastDate->isSameDay($now)) {
-            // dump($lastDate, $now);
+        // Harvest in 60-day chunks up to today
+        while ($cursor->lte($today)) {
+            $chunkEnd = $cursor->copy()->addDays(60);
+            if ($chunkEnd->gt($today)) {
+                $chunkEnd = $today->copy();
+            }
+
             Log::info("Triggering harvest for date range", [
-                'from' => $lastDate->format('Y-m-d'),
-                'to' => $now->format('Y-m-d')
+                'from' => $cursor->format('Y-m-d'),
+                'to' => $chunkEnd->format('Y-m-d')
             ]);
-            self::harvestAllData($lastDate->format('Y-m-d'), $now->format('Y-m-d'));
-        } else {
-            Log::info("No update needed - data is up to date");
+
+            self::harvestAllData($cursor->format('Y-m-d'), $chunkEnd->format('Y-m-d'));
+
+            if ($chunkEnd->gte($today)) {
+                break;
+            }
+            $cursor = $chunkEnd->copy()->addDay();
         }
     }
 }

@@ -16,7 +16,7 @@
         <!-- Enhanced header section with better spacing -->
         <div class="header-section">
           <q-avatar class="commodity-avatar">
-            <q-img :src="'https://harga-api.dvlp.asia/komoditas/' + selectedCommodity + '.webp'"
+            <q-img :src="'/komoditas/' + selectedCommodity + '.webp'"
               class="commodity-image" />
           </q-avatar>
           <div class="commodity-info">

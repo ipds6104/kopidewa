@@ -12,7 +12,7 @@
           :data="commodity.data"
           :location="'Pasar ' + selectedPasar"
           :src="
-            'https://harga-api.dvlp.asia/komoditas/' + commodity.nama + '.webp'
+            '/komoditas/' + commodity.nama + '.webp'
           "
         />
         <!-- Loop kedua, menggandakan card untuk efek looping tanpa jeda -->
@@ -25,7 +25,7 @@
           :data="commodity.data"
           :location="'Pasar ' + selectedPasar"
           :src="
-            'https://harga-api.dvlp.asia/komoditas/' + commodity.nama + '.webp'
+            '/komoditas/' + commodity.nama + '.webp'
           "
         />
       </div>

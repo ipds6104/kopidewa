@@ -19,7 +19,7 @@
         <!-- Avatar Section -->
         <q-item-section avatar class="commodity-avatar">
           <q-avatar size="48px">
-            <q-img :src="`https://harga-api.dvlp.asia/komoditas/${commodity.nama}.webp`" :alt="commodity.nama"
+            <q-img :src="`/komoditas/${commodity.nama}.webp`" :alt="commodity.nama"
               loading="lazy" fit="cover" @error="onImageError">
               <template v-slot:error>
                 <div class="absolute-full flex flex-center bg-grey-3">

@@ -2,9 +2,9 @@ import { boot } from "quasar/wrappers";
 import axios from "axios";
 axios.defaults.headers.get["Content-Type"] = "application/json";
 const api = axios.create({
-  baseURL: process.env.VITE_API_BASE_URL || (process.env.DEV
-    ? "http://harga.test/api"
-    : "https://harga-api.dvlp.asia/api"),
+  baseURL:
+    process.env.VITE_API_BASE_URL ||
+    (process.env.DEV ? "http://localhost:8000/api" : "/api"),
 });
 
 console.log("dev", process.env.DEV);

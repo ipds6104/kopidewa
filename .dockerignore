@@ -1,0 +1,11 @@
+.git
+.gitignore
+node_modules
+apps/frontend/node_modules
+apps/frontend/dist
+apps/backend/node_modules
+apps/backend/vendor
+apps/backend/storage/logs/*
+references
+docs
+*.log

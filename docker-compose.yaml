@@ -1,0 +1,128 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+        VITE_ASSET_BASE_URL: ${VITE_ASSET_BASE_URL:-}
+        VITE_APP_NAME: ${VITE_APP_NAME:-KOPI DEWA}
+        VITE_APP_SUBTITLE: ${VITE_APP_SUBTITLE:-Kolaborasi Pengendalian Inflasi Daerah Kabupaten Mempawah}
+        VITE_REGION_ID: ${VITE_REGION_ID:-mempawah}
+        VITE_REGION_NAME: ${VITE_REGION_NAME:-Kabupaten Mempawah}
+        VITE_REGION_DISTRICT: ${VITE_REGION_DISTRICT:-Mempawah Hilir}
+        VITE_REGION_LAT: ${VITE_REGION_LAT:-0.36}
+        VITE_REGION_LNG: ${VITE_REGION_LNG:-108.96}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    expose:
+      - "80"
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      APP_NAME: ${APP_NAME:-Kopidewa}
+      APP_ENV: ${APP_ENV:-production}
+      APP_KEY: ${APP_KEY:?APP_KEY is required}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Jakarta}
+      APP_URL: ${APP_URL:-https://harga.dvlpid.my.id}
+      LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-harga}
+      DB_USERNAME: ${DB_USERNAME:-kopidewa}
+      DB_PASSWORD: ${DB_PASSWORD:-kopidewa_secret_change_me}
+      SESSION_DRIVER: ${SESSION_DRIVER:-file}
+      CACHE_STORE: ${CACHE_STORE:-file}
+      QUEUE_CONNECTION: ${QUEUE_CONNECTION:-sync}
+      TPID_REGION_ID: ${TPID_REGION_ID:-mempawah}
+      TPID_REGION_NAME: ${TPID_REGION_NAME:-Kabupaten Mempawah}
+      TPID_DISTRICT: ${TPID_DISTRICT:-Mempawah Hilir}
+      TPID_LATITUDE: ${TPID_LATITUDE:-0.36}
+      TPID_LONGITUDE: ${TPID_LONGITUDE:-108.96}
+      SP2KP_PASAR_ID: ${SP2KP_PASAR_ID:-517}
+      PULL_FROM_SP2KP: ${PULL_FROM_SP2KP:-true}
+      PULL_FROM_GSHEET: ${PULL_FROM_GSHEET:-false}
+      GOOGLE_SHEET_ID_HARGA: ${GOOGLE_SHEET_ID_HARGA:-}
+      GOOGLE_SHEET_ID_GABUNGAN: ${GOOGLE_SHEET_ID_GABUNGAN:-}
+      WEATHER_API_KEY: ${WEATHER_API_KEY:-}
+      ORIGIN: ${ORIGIN:-https://harga.dvlpid.my.id}
+      FRONTEND_URL: ${FRONTEND_URL:-https://harga.dvlpid.my.id}
+    volumes:
+      - kopidewa_backend_storage:/var/www/html/storage
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    command: ["php", "artisan", "schedule:work"]
+    environment:
+      APP_NAME: ${APP_NAME:-Kopidewa}
+      APP_ENV: ${APP_ENV:-production}
+      APP_KEY: ${APP_KEY:?APP_KEY is required}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Jakarta}
+      APP_URL: ${APP_URL:-https://harga.dvlpid.my.id}
+      LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-harga}
+      DB_USERNAME: ${DB_USERNAME:-kopidewa}
+      DB_PASSWORD: ${DB_PASSWORD:-kopidewa_secret_change_me}
+      SESSION_DRIVER: ${SESSION_DRIVER:-file}
+      CACHE_STORE: ${CACHE_STORE:-file}
+      QUEUE_CONNECTION: ${QUEUE_CONNECTION:-sync}
+      TPID_REGION_ID: ${TPID_REGION_ID:-mempawah}
+      TPID_REGION_NAME: ${TPID_REGION_NAME:-Kabupaten Mempawah}
+      TPID_DISTRICT: ${TPID_DISTRICT:-Mempawah Hilir}
+      TPID_LATITUDE: ${TPID_LATITUDE:-0.36}
+      TPID_LONGITUDE: ${TPID_LONGITUDE:-108.96}
+      SP2KP_PASAR_ID: ${SP2KP_PASAR_ID:-517}
+      PULL_FROM_SP2KP: ${PULL_FROM_SP2KP:-true}
+      PULL_FROM_GSHEET: ${PULL_FROM_GSHEET:-false}
+      GOOGLE_SHEET_ID_HARGA: ${GOOGLE_SHEET_ID_HARGA:-}
+      GOOGLE_SHEET_ID_GABUNGAN: ${GOOGLE_SHEET_ID_GABUNGAN:-}
+      WEATHER_API_KEY: ${WEATHER_API_KEY:-}
+      ORIGIN: ${ORIGIN:-https://harga.dvlpid.my.id}
+      FRONTEND_URL: ${FRONTEND_URL:-https://harga.dvlpid.my.id}
+    volumes:
+      - kopidewa_backend_storage:/var/www/html/storage
+
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-harga}
+      MYSQL_USER: ${DB_USERNAME:-kopidewa}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-kopidewa_secret_change_me}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-kopidewa_root_change_me}
+    volumes:
+      - kopidewa_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  kopidewa_mysql_data:
+  kopidewa_backend_storage:
