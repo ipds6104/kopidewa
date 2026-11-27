@@ -35,12 +35,11 @@ class KomoditasController extends Controller {
         return response()->json($data);
     }
     public function updateKomoditas() {
-        $komoditasService = new KomoditasService();
-        $hargaService = new HargaService();
-
         try {
             $last_try = now()->toDateString();
             if (config('app.pull_from_gsheet')) {
+                $komoditasService = new KomoditasService();
+                $hargaService = new HargaService();
                 $komoditasService->syncDataKomoditas();
                 $hargaService->syncDataHargaGabungan();
             }
