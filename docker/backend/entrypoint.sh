@@ -37,6 +37,7 @@ if [ -n "${DB_HOST:-}" ]; then
         php artisan migrate --force || true
 
         echo "[entrypoint] Caching Laravel configuration and routes..."
+        php artisan package:discover --ansi || true
         php artisan config:cache
         php artisan route:cache
     fi
