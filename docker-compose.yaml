@@ -64,6 +64,7 @@ services:
 
   scheduler:
     image: kopidewa-backend:latest
+    pull_policy: never
     restart: unless-stopped
     depends_on:
       mysql:
