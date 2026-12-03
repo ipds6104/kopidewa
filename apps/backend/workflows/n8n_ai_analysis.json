@@ -46,7 +46,7 @@
     },
     {
       "parameters": {
-        "model": "gemini-3-flash",
+        "model": "gemini-3.5-flash-lite",
         "options": {
           "baseURL": "__AI_BASE_URL__",
           "temperature": 0.2,
