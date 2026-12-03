@@ -10,6 +10,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && install-php-extensions pdo_mysql mbstring bcmath intl zip opcache \
     && rm -rf /var/lib/apt/lists/*
 
+RUN { \
+    echo "memory_limit = 512M"; \
+    echo "opcache.enable = 1"; \
+    echo "opcache.memory_consumption = 128"; \
+    echo "opcache.interned_strings_buffer = 16"; \
+    echo "opcache.max_accelerated_files = 20000"; \
+    echo "opcache.validate_timestamps = 0"; \
+} > /usr/local/etc/php/conf.d/kopidewa.ini
+
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html

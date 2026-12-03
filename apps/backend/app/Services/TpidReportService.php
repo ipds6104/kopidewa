@@ -26,7 +26,8 @@ class TpidReportService {
      * PERBAIKAN: Fungsi ini dioptimalkan untuk menghindari N+1 Query.
      */
     public function getTopMovers($limit = 5, $days = 7): Collection {
-        $allPrices = Harga::whereIn('id_komoditas', Komoditas::pluck('id_komoditas'))
+        $allPrices = Harga::select(['id', 'id_komoditas', 'tanggal', 'harga'])
+            ->whereIn('id_komoditas', Komoditas::pluck('id_komoditas'))
             ->orderBy('id_komoditas')
             ->get();
 

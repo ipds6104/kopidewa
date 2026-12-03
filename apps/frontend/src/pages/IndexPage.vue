@@ -371,8 +371,8 @@ onMounted(() => {
   left: 0;
   right: 0;
   bottom: 0;
-  background: url("/api/placeholder/1920/1080") center/cover;
-  opacity: 0.1;
+  background: radial-gradient(circle at 20% 50%, rgba(255, 215, 0, 0.12), transparent 60%);
+  opacity: 0.6;
 }
 
 .hero-badge {

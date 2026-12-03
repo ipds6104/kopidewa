@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\KomoditasController;
 use App\Models\Harga;
 use App\Models\Komoditas;
 use App\Supports\Helpers;
 use App\Supports\TanggalMerah;
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -91,23 +93,23 @@ class SP2KPService {
      */
     public static function processAndSaveData(array $data): int {
         $count = 0;
-        $komoditas = Komoditas::get();
-        // dump($data);
+        $komoditasByName = Komoditas::get()->keyBy('nama');
 
         Log::info("Processing data batch", ['total_items' => count($data)]);
 
         $now = now();
+        $recordsByKey = [];
+        $kecamatan = config('tpid.region.district');
+
         foreach ($data as $item) {
             try {
-                // Parse date components
                 $date = Carbon::parse($item['tanggal']);
                 $year = $date->format('Y');
                 $month = $date->format('m');
                 $day = $date->format('d');
-                // dump($item);
                 $pekan = Helpers::calculateWeeks($date);
                 $namaKomoditas = $item['produk']['nama'];
-                $komoditasItem = $komoditas->filter(fn($i) => $i->nama == $namaKomoditas)->first();
+                $komoditasItem = $komoditasByName->get($namaKomoditas);
 
                 if (!$komoditasItem) {
                     Log::warning("Komoditas not found", ['nama_komoditas' => $namaKomoditas]);
@@ -116,24 +118,10 @@ class SP2KPService {
 
                 $idKomoditas = str_pad($komoditasItem->id_komoditas * 1, 3, '0', STR_PAD_LEFT);
                 $idKomoditasHarian = "$idKomoditas-" . $date->format("Y-n-d");
-
                 $idKomoditasPekanan = "$idKomoditas-" . $date->format("Y-n") . "-" . $pekan;
                 $idKomoditasBulanan = "$idKomoditas-" . $date->format("Y-n");
 
-                // Get responden/pedagang from the first detail item
-                // $responden = '';
-                // if (!empty($item['harga_harian_detail'][0]['pedagang']['nama'])) {
-                //     $responden = $item['harga_harian_detail'][0]['pedagang']['nama'];
-                // }
-
-                // // Get kecamatan if available
-                $kecamatan = config('tpid.region.district');
-                // if (isset($item['pasar']['kode_kecamatan'])) {
-                //     $kecamatan = $item['pasar']['kode_kecamatan'];
-                // }
-
-                // Construct data for database
-                $hargaData = [
+                $recordsByKey[$idKomoditasHarian] = [
                     'id_komoditas_harian' => $idKomoditasHarian,
                     'id_komoditas_pekanan' => $idKomoditasPekanan,
                     'id_komoditas_bulanan' => $idKomoditasBulanan,
@@ -146,34 +134,33 @@ class SP2KPService {
                     'harga' => intval($item['harga']),
                     'responden' => null,
                     'kecamatan' => $kecamatan,
-                    'updated_at' => $now
+                    'updated_at' => $now,
                 ];
-
-                // Insert or update in database
-                Harga::updateOrCreate(
-                    [
-                        'id_komoditas_harian' => $idKomoditasHarian,
-                    ],
-                    $hargaData
-                );
-
-                Log::debug("Data saved", [
-                    'id_komoditas_harian' => $idKomoditasHarian,
-                    'tanggal' => $date->format('Y-m-d'),
-                    'komoditas' => $namaKomoditas,
-                    'harga' => $item['harga']
-                ]);
-
-                $count++;
             } catch (\Exception $e) {
-                // dump("Error:", $e);
                 Log::error("Error processing SP2KP data item", [
                     'message' => $e->getMessage(),
                     'item_id' => $item['id'] ?? 'unknown',
                     'tanggal' => $item['tanggal'] ?? 'unknown',
-                    'trace' => $e->getTraceAsString()
                 ]);
             }
+        }
+
+        if (empty($recordsByKey)) {
+            return 0;
+        }
+
+        // Pre-fetch existing rows in one indexed query and skip unchanged prices
+        $existingPrices = Harga::whereIn('id_komoditas_harian', array_keys($recordsByKey))
+            ->pluck('harga', 'id_komoditas_harian');
+
+        foreach ($recordsByKey as $key => $hargaData) {
+            if ($existingPrices->has($key) && intval($existingPrices->get($key)) === $hargaData['harga']) {
+                $count++;
+                continue;
+            }
+
+            Harga::updateOrCreate(['id_komoditas_harian' => $key], $hargaData);
+            $count++;
         }
 
         Log::info("Data batch processed", ['successful_count' => $count]);
@@ -275,7 +262,7 @@ class SP2KPService {
         Log::info("Starting updateLatestData");
 
         $today = Carbon::now()->startOfDay();
-        $lastHarga = Harga::orderByRaw("STR_TO_DATE(tanggal, '%e/%c/%Y') DESC")->first();
+        $lastHarga = Harga::orderByRaw('CAST(tahun AS UNSIGNED) DESC, CAST(bulan AS UNSIGNED) DESC, CAST(tanggal_angka AS UNSIGNED) DESC')->first();
 
         if (!$lastHarga) {
             Log::warning("No existing data in Harga table; harvesting last 90 days");
@@ -321,5 +308,7 @@ class SP2KPService {
             }
             $cursor = $chunkEnd->copy()->addDay();
         }
+
+        Cache::forget(KomoditasController::CACHE_KEY_INDEX);
     }
 }
